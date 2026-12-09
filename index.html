@@ -191,6 +191,14 @@ body.priv #app input[data-money]:not(:focus),body.priv #app input.amt:not(:focus
 .fjtog span{border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .fjtog input:checked+span{border-color:var(--accent);background:var(--soft);color:var(--accent)}.fjtog input:focus-visible+span{outline:2px solid var(--accent)}
 .rsseg label{font-size:13.5px;padding:9px 4px}.rsseg label:has(input:checked){background:var(--soft)}
+.fjtog.tg{display:grid;grid-template-columns:1fr auto;column-gap:12px;row-gap:1px;margin:0;padding:8px 0;flex:1}
+.fjtog.tg+.fjtog.tg{border-top:1px solid var(--line)}.rftog.tg{border-top:1px solid var(--line);margin-top:10px}
+.fjtog.tg span,.fjtog.tg input:checked+span{border:0;padding:0;background:none;color:var(--ink);font-size:14.5px;font-weight:600;grid-column:1}
+.fjtog.tg small{grid-column:1}
+.fjtog.tg::after{content:'';grid-column:2;grid-row:1/span 2;align-self:center;width:42px;height:24px;border-radius:99px;background:radial-gradient(circle at 12px 50%,#fff 8px,transparent 8.5px),color-mix(in srgb,var(--muted) 40%,transparent);transition:background .15s}
+.fjtog.tg:has(input:checked)::after{background:radial-gradient(circle at 30px 50%,#fff 8px,transparent 8.5px),var(--accent)}
+.fjtog.tg:has(input:disabled)::after{opacity:.6}
+.blk .fjrowf:has(.tg){margin:0}
 .fjtog small{color:var(--muted);font-size:12px}
 .fjtog input:disabled+span{opacity:.75;cursor:default}
 .pgtog{margin:-4px 0 10px}.pgtog input:checked+span{border-color:var(--pos);background:color-mix(in srgb,var(--pos) 13%,var(--card));color:var(--pos)}
@@ -326,6 +334,10 @@ body.priv #app input[data-money]:not(:focus),body.priv #app input.amt:not(:focus
 .amtbig input{font-size:22px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
 .dsum{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted);margin:-2px 0 8px}.dsum button{border:0;background:none;color:var(--accent);font:inherit;padding:4px 0;cursor:pointer}
 .more{border-top:1px solid var(--line);margin:4px 0 6px;padding-top:6px}.more>summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;list-style:none;padding:6px 0}.more>summary::-webkit-details-marker{display:none}.more>summary::after{content:' ▾'}.more[open]>summary::after{content:' ▴'}.more[open]>summary{margin-bottom:8px}
+.blk{border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px;margin:0 0 10px;background:color-mix(in srgb,var(--accent) 4%,var(--card))}
+.blkh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.blk>:last-child,.sheet .blk>.fld:last-child,.sheet .blk>:last-child>.fld:last-child,.sheet .blk>.f2:last-child .fld,.sheet .blk .shopts>.f2:last-child .fld{margin-bottom:0}.blk label:has(#reflbl){white-space:nowrap}.blk .fjtog:first-of-type{margin-top:0}.blk .dsum{margin:4px 0 0}.blk .pgtog{margin:-2px 0 10px}
+.sheet .more{border-top:0;margin:0}.sheet .more>summary{border:1px dashed var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;text-align:center}.sheet .more[open]>summary{border-style:solid}
 .calcsw{font-size:13px;font-weight:650;letter-spacing:-.02em}.calcsw:hover{color:var(--accent)}.calcsw.on{color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:calc(100% - 32px)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
@@ -1424,24 +1436,23 @@ function purchaseForm(p,link){
   const rsUI=SH.all.some(L=>shOtherOf(L))||p.shared?`<div class="rsw cardonly" hidden>${fld('Reintegro'+(rsWho?' con '+esc(rsWho):' compartido'),`<div class="seg rsseg"><label><input type="radio" name="rsmode" value="igual" ${p.shared?.rs===0?'':'checked'}><span>Se reparte igual</span></label><label><input type="radio" name="rsmode" value="mio" ${p.shared?.rs===0?'checked':''}><span>Es todo mío</span></label></div>`,'Ej: gastaste 50, te devuelven 10 y es mitad y mitad: le toca pagar 20.')}</div>`:'';
   const f=sheet(`<h3>${isNew?'Nuevo gasto':'Editar gasto'}</h3>
     ${freq.length?`<div class="freq" role="group" aria-label="Gastos frecuentes">${freq.map((x,i)=>`<button type="button" data-fi="${i}">${esc(x.desc)}</button>`).join('')}</div>`:''}
-    <div class="fld amtbig"><label id="amtlbl">Monto</label><input name="total" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required value="${amt0?nfs(amt0):''}" placeholder="0,00"><div class="hint" id="amthint"></div></div>
+    <div class="blk"><div class="blkh">Gasto</div><div class="fld amtbig"><label id="amtlbl">Monto</label><input name="total" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required value="${amt0?nfs(amt0):''}" placeholder="0,00"><div class="hint" id="amthint"></div></div>
     <label class="fjtog pgtog" id="pgw"><input type="checkbox" name="pago" ${p.pago?'checked':''}><span>💳 Es un pago a la tarjeta</span><small>No suma al Bruto (como en el resumen del banco), pero sí baja el Neto</small></label>
-    ${fld('Descripción',`<div class="acwrap"><input name="desc" required value="${esc(p.desc)}" autocomplete="off"><div class="acl" id="acl"></div></div><div class="hint" id="achint"></div>`)}
-    <div class="f2">${fld('Tarjeta',`<select name="card">${dest}</select>`)}<div class="creditonly">${fld('Cuotas',`<input name="cuotas" inputmode="numeric" value="${p.cuotas}">`)}</div></div>
+    ${fld('Descripción',`<div class="acwrap"><input name="desc" required value="${esc(p.desc)}" autocomplete="off"><div class="acl" id="acl"></div></div><div class="hint" id="achint"></div>`)}</div>
+    <div class="blk"><div class="blkh">Tarjeta y fecha</div><div class="f2">${fld('Tarjeta',`<select name="card">${dest}</select>`)}<div class="creditonly">${fld('Cuotas',`<input name="cuotas" inputmode="numeric" value="${p.cuotas}">`)}</div></div>
     <div class="dsum" id="dsum" ${showDate?'hidden':''}><span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" style="vertical-align:-3px;margin-right:4px;color:var(--muted)"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Hoy, ${dmy(todayISO()).slice(0,5)}</span><button type="button" id="dshow">Cambiar fecha</button></div>
-    <div id="dfld" ${showDate?'':'hidden'}>${fld('Fecha',`<div class="dwrap"><input type="date" name="date" value="${p.date||''}"><button type="button" class="dclr" id="dclr" aria-label="Sin fecha" title="Sin fecha">×</button></div>`)}</div>
+    <div id="dfld" ${showDate?'':'hidden'}>${fld('Fecha',`<div class="dwrap"><input type="date" name="date" value="${p.date||''}"><button type="button" class="dclr" id="dclr" aria-label="Sin fecha" title="Sin fecha">×</button></div>`)}</div></div>
     <details class="more" id="more" ${openMore?'open':''}><summary>Más opciones</summary>
-    <div class="f2">${fld('Moneda',curSeg(p.cur))}<div class="cardonly">${fld('Categoría',catSel(p.cat))}</div></div>
+    <div class="blk"><div class="blkh">Detalles</div><div class="f2">${fld('Moneda',curSeg(p.cur))}<div class="cardonly">${fld('Categoría',catSel(p.cat))}</div></div></div>
     ${(()=>{const Ls=SH.all.filter(L=>shOtherOf(L));if(!Ls.length&&!p.shared)return '';const curL=p.shared?.l||SH.ledger?.id;
       const many=Ls.length>1&&!p.shared,sel=many?`<select name="toledger" class="fjsel">${Ls.map(L=>`<option value="${L.ledger.id}" ${L.ledger.id===curL?'selected':''}>con ${esc(shOtherOf(L))}</option>`).join('')}</select>`:`<input type="hidden" name="toledger" value="${p.shared?.l||(Ls.find(L=>L.ledger.id===curL)||Ls[0]).ledger.id}">`;
-      return `<div class="fjrowf cardonly"><label class="fjtog"><input type="checkbox" name="toshared" ${p.shared?'checked':''}><span>⇄ Compartido${many?'':' con '+esc(p.shared?.w||shOtherOf(Ls.find(L=>L.ledger.id===curL)||Ls[0])||'')}</span></label>${sel}</div><div class="shopts">${splitUI('ps',p.shared?.s??.5,p.cuota||0,p.shared?.m)}</div>${p.shared?'<div class="hint" style="margin:-6px 0 10px">La parte del otro figura como reintegro y está en la cuenta compartida. Si lo editás o destildás, se actualiza ahí también.</div>':''}`})()}
-    <label class="fjtog cardonly"><input type="checkbox" name="rec" ${p.rec&&!p.until?'checked':''}><span>↻ Débito automático o suscripción</span><small>Se repite todos los meses</small></label>
-    <label class="fjtog cardonly" id="fjlbl"><input type="checkbox" name="fijo" ${p.rec&&!p.until?'checked disabled':(S.fijos||[]).includes(fjKey(p.desc))?'checked':''}><span>📌 Gasto fijo</span><small>Cuenta en Más → Gastos fijos</small></label>
-    <div class="cardonly">${fld('<span id="firstlbl">Primera cuota</span>',`<input type="month" name="first" value="${p.first||(p.date&&p.card!=='AHORRO'?firstFor(p.card,p.date):view)}">`,'Se calcula sola con la fecha de compra y el cierre de la tarjeta. Cambiala si hace falta.')}</div>
+      return `<div class="blk cardonly"><div class="blkh">Compartido</div><div class="fjrowf"><label class="fjtog tg"><input type="checkbox" name="toshared" ${p.shared?'checked':''}><span>⇄ Compartido${many?'':' con '+esc(p.shared?.w||shOtherOf(Ls.find(L=>L.ledger.id===curL)||Ls[0])||'')}</span></label>${sel}</div><div class="shopts">${splitUI('ps',p.shared?.s??.5,p.cuota||0,p.shared?.m)}</div>${p.shared?'<div class="hint" style="margin:-6px 0 10px">La parte del otro figura como reintegro y está en la cuenta compartida. Si lo editás o destildás, se actualiza ahí también.</div>':''}</div>`})()}
+    <div class="blk cardonly"><div class="blkh">Se repite</div><label class="fjtog tg cardonly"><input type="checkbox" name="rec" ${p.rec&&!p.until?'checked':''}><span>↻ Débito automático o suscripción</span><small>Se repite todos los meses</small></label>
+    <label class="fjtog tg cardonly" id="fjlbl"><input type="checkbox" name="fijo" ${p.rec&&!p.until?'checked disabled':(S.fijos||[]).includes(fjKey(p.desc))?'checked':''}><span>📌 Gasto fijo</span><small>Cuenta en Más → Gastos fijos</small></label></div>
+    <div class="blk cardonly"><div class="blkh">Cuotas y reintegro</div><div class="cardonly">${fld('<span id="firstlbl">Primera cuota</span>',`<input type="month" name="first" value="${p.first||(p.date&&p.card!=='AHORRO'?firstFor(p.card,p.date):view)}">`,'Se calcula sola con la fecha de compra y el cierre de la tarjeta. Cambiala si hace falta.')}</div>
     ${inMonth||isNew?`<div class="f2 cardonly">${fld(`<span id="reflbl">Reintegro en ${mLabel(isNew?(p.first||(p.date?firstFor(p.card,p.date):view)):view)}</span>`,`<input name="ref" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${!isNew&&p.refunds?.[view]?nfs(p.refunds[view]):''}" placeholder="0,00">`,'Devolución o descuento de esa cuota. Opcional.')}<div></div></div>`:''}
-    ${rsUI}
-    ${fld('Comentario',`<textarea name="note" rows="2" placeholder="Opcional">${esc(p.note||'')}</textarea>`)}
-    <label class="chk cardonly"><input type="checkbox" name="refAll" ${p.refAll?'checked':''}> Me lo devuelve otra persona (reintegro total, no suma a Reintegros disponibles)</label></details>`,
+    ${rsUI}<label class="fjtog tg rftog"><input type="checkbox" name="refAll" ${p.refAll?'checked':''}><span>🤝 Me lo devuelve otra persona</span><small>Reintegro total: no suma a Reintegros disponibles</small></label></div>
+    <div class="blk"><div class="blkh">Comentario</div><div class="fld"><textarea name="note" rows="2" placeholder="Opcional" aria-label="Comentario">${esc(p.note||'')}</textarea></div></div></details>`,
   d=>{
     const total=num(d.total);if(!total)return alert('Falta el monto'),false;
     if(isNew)S.lastCard=d.card;
