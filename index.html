@@ -418,6 +418,8 @@ function addM(s,k){let[y,m]=s.split('-').map(Number);m+=k;y+=Math.floor((m-1)/12
 function diffM(a,b){const[ay,am]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number);return(ay-by)*12+am-bm}
 const mLabel=s=>{const[y,m]=s.split('-').map(Number);return MESES[m-1]+' '+y};
 const dmy=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
+// ↻ débitos automáticos: mismo día, corrido al mes que se está viendo
+function dOf(p,m){if(!p.rec||!p.date||!p.first||!m)return p.date;const k=diffM(m,p.first);if(!k)return p.date;const ym=addM(p.date.slice(0,7),k),[y,mo]=ym.split('-').map(Number),last=new Date(y,mo,0).getDate();return ym+'-'+String(Math.min(+p.date.slice(8,10),last)).padStart(2,'0')}
 const todayISO=()=>{const d=new Date();return ymOf(d.getFullYear(),d.getMonth()+1)+'-'+String(d.getDate()).padStart(2,'0')};
 const curYM=todayISO().slice(0,7);
 
@@ -729,7 +731,7 @@ function vMes(){
       if(!l.p.rec&&l.p.cuotas<=1){if(!l.p.date){if(wk!=='none'){wk='none';rows+=`<div class="wk">Sin fecha</div>`}}else{const mo=monday(l.p.date),k=mo.toISOString().slice(0,10);
       if(k!==wk){wk=k;const su=new Date(mo);su.setDate(su.getDate()+6);let a=isoOf(mo),b=isoOf(su);if(l.p.date>=per[0]&&a<per[0])a=per[0];if(l.p.date<=per[1]&&b>per[1])b=per[1];rows+=`<div class="wk">Semana ${dmy(a).slice(0,5)} al ${dmy(b).slice(0,5)}</div>`}}}
       rows+=`<div class="row${l.p.pago?' pago':''}" role="button" tabindex="0" data-act="edit" data-id="${l.p.id}">
-        <div style="min-width:0"><div class="r-desc">${esc(l.p.desc)}</div><div class="r-sub">${l.p.pago?'<span class="pgtag">💳 Pago</span>':''}${l.p.date?(l.p.date.slice(0,4)===m.slice(0,4)?dmy(l.p.date).slice(0,5):dmy(l.p.date))+(l.p.pago?'':' · '):''}${l.p.pago?'':esc(l.p.cat)}${l.u?' · dólares':''}</div>${l.p.note?`<div class="r-note"><span>💬 ${esc(l.p.note)}</span><button class="nx" data-act="delnote" data-id="${l.p.id}" aria-label="Borrar comentario">×</button></div>`:''}</div>
+        <div style="min-width:0"><div class="r-desc">${esc(l.p.desc)}</div><div class="r-sub">${l.p.pago?'<span class="pgtag">💳 Pago</span>':''}${dOf(l.p,m)?(dOf(l.p,m).slice(0,4)===m.slice(0,4)?dmy(dOf(l.p,m)).slice(0,5):dmy(dOf(l.p,m)))+(l.p.pago?'':' · '):''}${l.p.pago?'':esc(l.p.cat)}${l.u?' · dólares':''}</div>${l.p.note?`<div class="r-note"><span>💬 ${esc(l.p.note)}</span><button class="nx" data-act="delnote" data-id="${l.p.id}" aria-label="Borrar comentario">×</button></div>`:''}</div>
         <span class="r-cu">${l.p.rec?'↻':l.p.cuotas>1?l.n+'/'+l.p.cuotas:''}</span>
         <div class="r-amt">${l.u?fmtU(l.uval):fmt(l.val)}${l.ref||l.uref?`<small>${l.both?`⇄ le toca a ${esc(l.p.shared.w||'la otra persona')} ${l.u?fmtU(l.ushref):fmt(l.shref)}</small><small>↩ reint. ${l.u?fmtU(-(l.uref-l.ushref)):fmt(-(l.ref-l.shref))}`:`${l.sh?`⇄ le toca a ${esc(l.p.shared.w||'la otra persona')} `:'↩ reint. '}${l.sh?(l.u?fmtU(l.uref):fmt(l.ref)):l.u?fmtU(-l.uref):fmt(-l.ref)}`}</small><small class="r-net">neto ${l.u?fmtU(l.uval-l.uref):fmt(l.net)}</small>`:''}</div>
         <button class="dots ${l.p.note?'has':''}" data-act="note" data-id="${l.p.id}" aria-label="Comentario">⋯</button></div>`;
@@ -747,7 +749,7 @@ function vMes(){
     <input type="text" class="amt" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-tx="amount" data-id="${t.id}" value="${num(t.amount)?nfs(num(t.amount)):''}" placeholder="0,00">
     <button class="x" data-act="deltax" data-id="${t.id}" aria-label="Quitar">×</button></div>`).join('');
   h+=`<button class="lnk" data-act="addtax">+ Agregar</button></div></div>`;
-  const cat={},cit={},ad=(k,v,it)=>{cat[k]=(cat[k]||0)+v;(cit[k]=cit[k]||[]).push(it)};cs.forEach(x=>x.L.forEach(l=>!l.p.pago&&ad(l.p.cat,l.net,{d:l.p.desc,s:(l.p.date?(l.p.date.slice(0,4)===m.slice(0,4)?dmy(l.p.date).slice(0,5):dmy(l.p.date))+' · ':'')+x.c.name+(l.p.cuotas>1&&!l.p.rec?' · cuota '+l.n+'/'+l.p.cuotas:''),v:l.net})));if(owe)ad('COMPARTIDOS',owe,{d:'Tu parte de gastos compartidos',s:'Compartido',v:owe});M.taxes.forEach(t=>{if(t.cat&&num(t.amount))ad(t.cat,num(t.amount),{d:t.name||'Servicio',s:'Impuestos y servicios',v:num(t.amount)})});
+  const cat={},cit={},ad=(k,v,it)=>{cat[k]=(cat[k]||0)+v;(cit[k]=cit[k]||[]).push(it)};cs.forEach(x=>x.L.forEach(l=>!l.p.pago&&ad(l.p.cat,l.net,{d:l.p.desc,s:(dOf(l.p,m)?(dOf(l.p,m).slice(0,4)===m.slice(0,4)?dmy(dOf(l.p,m)).slice(0,5):dmy(dOf(l.p,m)))+' · ':'')+x.c.name+(l.p.cuotas>1&&!l.p.rec?' · cuota '+l.n+'/'+l.p.cuotas:''),v:l.net})));if(owe)ad('COMPARTIDOS',owe,{d:'Tu parte de gastos compartidos',s:'Compartido',v:owe});M.taxes.forEach(t=>{if(t.cat&&num(t.amount))ad(t.cat,num(t.amount),{d:t.name||'Servicio',s:'Impuestos y servicios',v:num(t.amount)})});
   h+=`<div><h2>Por categoría</h2><div class="card pad">${catBarsHTML(cat,cit)}</div></div></div>`;
   return h;
 }
