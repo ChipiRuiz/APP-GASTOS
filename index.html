@@ -330,7 +330,6 @@ body.priv #app input[data-money]:not(:focus),body.priv #app input.amt:not(:focus
 .dwrap{position:relative}.dwrap input{padding-right:34px}
 .dclr{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 8px;cursor:pointer;border-radius:6px}.dclr:hover{color:var(--neg)}
 [hidden]{display:none!important}
-.freq{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}.freq::-webkit-scrollbar{display:none}.freq button{flex:none;border:1px solid var(--line);background:var(--bg);color:inherit;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}.freq button.on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .amtbig input{font-size:22px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
 .dsum{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted);margin:-2px 0 8px}.dsum button{border:0;background:none;color:var(--accent);font:inherit;padding:4px 0;cursor:pointer}
 .more{border-top:1px solid var(--line);margin:4px 0 6px;padding-top:6px}.more>summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;list-style:none;padding:6px 0}.more>summary::-webkit-details-marker{display:none}.more>summary::after{content:' ▾'}.more[open]>summary::after{content:' ▴'}.more[open]>summary{margin-bottom:8px}
@@ -1429,13 +1428,11 @@ function purchaseForm(p,link){
   const amt0=(isNew?p.cuota:cuAt(p,view))||'';
   const dest=cardsAll().filter(c=>!c.hidden||c.id===p.card).map(c=>`<option value="${c.id}" ${p.card===c.id?'selected':''}>${esc(c.name)}${isCredit(c)?'':' · '+ATYPES[c.type]}</option>`).join('')+(isNew?`<option value="AHORRO" ${p.card==='AHORRO'?'selected':''}>Desde ahorros</option>`:'');
   const inMonth=!isNew&&diffM(view,p.first)>=0&&(p.rec?(!p.until||view<=p.until):diffM(view,p.first)<p.cuotas);
-  const freq=isNew&&!link?freqList():[];
   const showDate=!isNew||p.date!==todayISO();
   const openMore=!!link||!isNew&&!!(p.shared||p.rec||p.until||p.note||p.cur==='USD'||p.refunds?.[view]||p.refAll||(p.date&&p.card!=='AHORRO'&&p.first!==firstFor(p.card,p.date)));
   const rsWho=p.shared?.w||(()=>{const Ls=SH.all.filter(L=>shOtherOf(L));const L=Ls.find(L=>L.ledger.id===SH.ledger?.id)||Ls[0];return L&&Ls.length===1?shOtherOf(L):''})();
   const rsUI=SH.all.some(L=>shOtherOf(L))||p.shared?`<div class="rsw cardonly" hidden>${fld('Reintegro'+(rsWho?' con '+esc(rsWho):' compartido'),`<div class="seg rsseg"><label><input type="radio" name="rsmode" value="igual" ${p.shared?.rs===0?'':'checked'}><span>Se reparte igual</span></label><label><input type="radio" name="rsmode" value="mio" ${p.shared?.rs===0?'checked':''}><span>Es todo mío</span></label></div>`,'Ej: gastaste 50, te devuelven 10 y es mitad y mitad: le toca pagar 20.')}</div>`:'';
   const f=sheet(`<h3>${isNew?'Nuevo gasto':'Editar gasto'}</h3>
-    ${freq.length?`<div class="freq" role="group" aria-label="Gastos frecuentes">${freq.map((x,i)=>`<button type="button" data-fi="${i}">${esc(x.desc)}</button>`).join('')}</div>`:''}
     <div class="blk"><div class="blkh">Gasto</div><div class="fld amtbig"><label id="amtlbl">Monto</label><input name="total" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required value="${amt0?nfs(amt0):''}" placeholder="0,00"><div class="hint" id="amthint"></div></div>
     <label class="fjtog pgtog" id="pgw"><input type="checkbox" name="pago" ${p.pago?'checked':''}><span>💳 Es un pago a la tarjeta</span><small>No suma al Bruto (como en el resumen del banco), pero sí baja el Neto</small></label>
     ${fld('Descripción',`<div class="acwrap"><input name="desc" required value="${esc(p.desc)}" autocomplete="off"><div class="acl" id="acl"></div></div><div class="hint" id="achint"></div>`)}</div>
@@ -1488,12 +1485,8 @@ function purchaseForm(p,link){
   if(f.first)f.first.addEventListener('input',()=>firstTouched=true);
   f.card.onchange=()=>{sync();amtUI();shBox();autoFirst()};f.date.onchange=()=>{sync();autoFirst()};f.date.addEventListener('input',autoFirst);sync();amtUI();
   $('#dshow').onclick=()=>{$('#dsum').hidden=true;$('#dfld').hidden=false;f.date.focus();try{f.date.showPicker()}catch(e){}};
-  if(isNew){const apply=acWire(f,()=>{sync();amtUI();shBox();autoFirst()},psUI);
-    f.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{f.querySelectorAll('[data-fi]').forEach(x=>x.classList.toggle('on',x===b));apply(freq[+b.dataset.fi]);f.total.focus()})}
+  if(isNew)acWire(f,()=>{sync();amtUI();shBox();autoFirst()},psUI);
 }
-function freqList(){const lim=addM(curYM,-6),cnt=new Map(),last=new Map();
-  for(const p of S.purchases){const k=(p.desc||'').trim().toUpperCase();if(!k||p.rec||p.until||!p.date||p.date.slice(0,7)<lim)continue;cnt.set(k,(cnt.get(k)||0)+1);const o=last.get(k);if(!o||p.date>=o.date)last.set(k,p)}
-  return [...cnt].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k])=>last.get(k))}
 function acHist(){const seen=new Map();for(let i=S.purchases.length-1;i>=0;i--){const p=S.purchases[i],k=(p.desc||'').trim().toUpperCase();if(!k)continue;const old=seen.get(k);if(!old||(p.date||'')>(old.date||''))seen.set(k,p)}return [...seen.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||''))}
 function acWire(f,resync,psUI){
   const H=acHist(),box=$('#acl'),hint=$('#achint');let items=[],sel=-1;
