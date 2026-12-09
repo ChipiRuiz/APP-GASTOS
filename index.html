@@ -190,6 +190,7 @@ body.priv #app input[data-money]:not(:focus),body.priv #app input.amt:not(:focus
 .fjtog{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;cursor:pointer}.fjtog input{position:absolute;opacity:0;pointer-events:none}
 .fjtog span{border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .fjtog input:checked+span{border-color:var(--accent);background:var(--soft);color:var(--accent)}.fjtog input:focus-visible+span{outline:2px solid var(--accent)}
+.rsseg label{font-size:13.5px;padding:9px 4px}.rsseg label:has(input:checked){background:var(--soft)}
 .fjtog small{color:var(--muted);font-size:12px}
 .fjtog input:disabled+span{opacity:.75;cursor:default}
 .pgtog{margin:-4px 0 10px}.pgtog input:checked+span{border-color:var(--pos);background:color-mix(in srgb,var(--pos) 13%,var(--card));color:var(--pos)}
@@ -1419,6 +1420,8 @@ function purchaseForm(p,link){
   const freq=isNew&&!link?freqList():[];
   const showDate=!isNew||p.date!==todayISO();
   const openMore=!!link||!isNew&&!!(p.shared||p.rec||p.until||p.note||p.cur==='USD'||p.refunds?.[view]||p.refAll||(p.date&&p.card!=='AHORRO'&&p.first!==firstFor(p.card,p.date)));
+  const rsWho=p.shared?.w||(()=>{const Ls=SH.all.filter(L=>shOtherOf(L));const L=Ls.find(L=>L.ledger.id===SH.ledger?.id)||Ls[0];return L&&Ls.length===1?shOtherOf(L):''})();
+  const rsUI=SH.all.some(L=>shOtherOf(L))||p.shared?`<div class="rsw cardonly" hidden>${fld('Reintegro'+(rsWho?' con '+esc(rsWho):' compartido'),`<div class="seg rsseg"><label><input type="radio" name="rsmode" value="igual" ${p.shared?.rs===0?'':'checked'}><span>Se reparte igual</span></label><label><input type="radio" name="rsmode" value="mio" ${p.shared?.rs===0?'checked':''}><span>Es todo mío</span></label></div>`,'Ej: gastaste 50, te devuelven 10 y es mitad y mitad: le toca pagar 20.')}</div>`:'';
   const f=sheet(`<h3>${isNew?'Nuevo gasto':'Editar gasto'}</h3>
     ${freq.length?`<div class="freq" role="group" aria-label="Gastos frecuentes">${freq.map((x,i)=>`<button type="button" data-fi="${i}">${esc(x.desc)}</button>`).join('')}</div>`:''}
     <div class="fld amtbig"><label id="amtlbl">Monto</label><input name="total" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required value="${amt0?nfs(amt0):''}" placeholder="0,00"><div class="hint" id="amthint"></div></div>
@@ -1431,11 +1434,12 @@ function purchaseForm(p,link){
     <div class="f2">${fld('Moneda',curSeg(p.cur))}<div class="cardonly">${fld('Categoría',catSel(p.cat))}</div></div>
     ${(()=>{const Ls=SH.all.filter(L=>shOtherOf(L));if(!Ls.length&&!p.shared)return '';const curL=p.shared?.l||SH.ledger?.id;
       const many=Ls.length>1&&!p.shared,sel=many?`<select name="toledger" class="fjsel">${Ls.map(L=>`<option value="${L.ledger.id}" ${L.ledger.id===curL?'selected':''}>con ${esc(shOtherOf(L))}</option>`).join('')}</select>`:`<input type="hidden" name="toledger" value="${p.shared?.l||(Ls.find(L=>L.ledger.id===curL)||Ls[0]).ledger.id}">`;
-      return `<div class="fjrowf cardonly"><label class="fjtog"><input type="checkbox" name="toshared" ${p.shared?'checked':''}><span>⇄ Compartido${many?'':' con '+esc(p.shared?.w||shOtherOf(Ls.find(L=>L.ledger.id===curL)||Ls[0])||'')}</span></label>${sel}</div><div class="shopts">${splitUI('ps',p.shared?.s??.5,p.cuota||0,p.shared?.m)}${fld('Si hay reintegro',`<select name="rsmode"><option value="igual" ${p.shared?.rs===0?'':'selected'}>Se comparte igual que la compra</option><option value="mio" ${p.shared?.rs===0?'selected':''}>Es todo mío</option></select>`,'Ej: gastaste 50, te devuelven 10 y es mitad y mitad: le toca pagar 20.')}</div>${p.shared?'<div class="hint" style="margin:-6px 0 10px">La parte del otro figura como reintegro y está en la cuenta compartida. Si lo editás o destildás, se actualiza ahí también.</div>':''}`})()}
+      return `<div class="fjrowf cardonly"><label class="fjtog"><input type="checkbox" name="toshared" ${p.shared?'checked':''}><span>⇄ Compartido${many?'':' con '+esc(p.shared?.w||shOtherOf(Ls.find(L=>L.ledger.id===curL)||Ls[0])||'')}</span></label>${sel}</div><div class="shopts">${splitUI('ps',p.shared?.s??.5,p.cuota||0,p.shared?.m)}</div>${p.shared?'<div class="hint" style="margin:-6px 0 10px">La parte del otro figura como reintegro y está en la cuenta compartida. Si lo editás o destildás, se actualiza ahí también.</div>':''}`})()}
     <label class="fjtog cardonly"><input type="checkbox" name="rec" ${p.rec&&!p.until?'checked':''}><span>↻ Débito automático o suscripción</span><small>Se repite todos los meses</small></label>
     <label class="fjtog cardonly" id="fjlbl"><input type="checkbox" name="fijo" ${p.rec&&!p.until?'checked disabled':(S.fijos||[]).includes(fjKey(p.desc))?'checked':''}><span>📌 Gasto fijo</span><small>Cuenta en Más → Gastos fijos</small></label>
     <div class="cardonly">${fld('<span id="firstlbl">Primera cuota</span>',`<input type="month" name="first" value="${p.first||(p.date&&p.card!=='AHORRO'?firstFor(p.card,p.date):view)}">`,'Se calcula sola con la fecha de compra y el cierre de la tarjeta. Cambiala si hace falta.')}</div>
     ${inMonth||isNew?`<div class="f2 cardonly">${fld(`<span id="reflbl">Reintegro en ${mLabel(isNew?(p.first||(p.date?firstFor(p.card,p.date):view)):view)}</span>`,`<input name="ref" inputmode="text" data-money autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${!isNew&&p.refunds?.[view]?nfs(p.refunds[view]):''}" placeholder="0,00">`,'Devolución o descuento de esa cuota. Opcional.')}<div></div></div>`:''}
+    ${rsUI}
     ${fld('Comentario',`<textarea name="note" rows="2" placeholder="Opcional">${esc(p.note||'')}</textarea>`)}
     <label class="chk cardonly"><input type="checkbox" name="refAll" ${p.refAll?'checked':''}> Me lo devuelve otra persona (reintegro total, no suma a Reintegros disponibles)</label></details>`,
   d=>{
@@ -1468,6 +1472,7 @@ function purchaseForm(p,link){
   if(isNew&&f.first)f.first.addEventListener('change',()=>{const l=$('#reflbl');if(l)l.textContent='Reintegro en '+mLabel(f.first.value||view)});
   f.rec?.addEventListener('change',()=>{if(f.fijo){f.fijo.checked=f.rec.checked||(S.fijos||[]).includes(fjKey(f.desc.value));f.fijo.disabled=f.rec.checked}});
   const psUI=splitWire(f,'ps',()=>num(f.total.value));const shBox=()=>{const o=f.querySelector('.shopts');if(o&&f.toshared)o.style.display=f.toshared.checked&&f.card.value!=='AHORRO'?'':'none'};if(f.toshared){f.toshared.addEventListener('change',shBox);f.total.addEventListener('input',()=>psUI&&psUI())}shBox();
+  const rsBox=()=>{const w=f.querySelector('.rsw');if(!w)return;const has=f.ref?num(f.ref.value)!==0:Object.values(p.refunds||{}).some(v=>num(v));w.hidden=!(f.toshared&&f.toshared.checked&&f.card.value!=='AHORRO'&&has)};if(f.toshared)f.toshared.addEventListener('change',rsBox);if(f.ref)f.ref.addEventListener('input',rsBox);f.card.addEventListener('change',rsBox);rsBox();
   let firstTouched=!isNew;const autoFirst=()=>{if(firstTouched||!f.first||f.card.value==='AHORRO')return;f.first.value=f.date.value?firstFor(f.card.value,f.date.value):view;const l=$('#reflbl');if(l)l.textContent='Reintegro en '+mLabel(f.first.value||view)};
   if(f.first)f.first.addEventListener('input',()=>firstTouched=true);
   f.card.onchange=()=>{sync();amtUI();shBox();autoFirst()};f.date.onchange=()=>{sync();autoFirst()};f.date.addEventListener('input',autoFirst);sync();amtUI();
