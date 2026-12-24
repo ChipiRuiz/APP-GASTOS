@@ -601,9 +601,9 @@ function cardTot(c,m){const L=lines(c.id,m),A=L.filter(l=>!l.u),U=L.filter(l=>l.
 function tcTotal(cs,M){const ars=cs.reduce((s,x)=>s+x.n,0),un=cs.reduce((s,x)=>s+x.un,0);return ars+Math.max(0,un)*(num(M.usd)||0)}
 const incOf=m=>((S.months[m]||{}).incomes||[]).reduce((s,x)=>s+num(x.amount),0);
 /* saldo de reintegros del mes (no se arrastra a otros meses): lo reintegrado en tarjetas ese mes (sin compartidos), las devoluciones de otra persona marcadas como cobradas (p.refGot), más los ingresos y menos los egresos marcados ↩ */
-function refAvail(m){if(!S.refStart||m<S.refStart)return null;let t=0;for(const c of cardsAll())for(const l of lines(c.id,m))if(!l.p.refAll)t+=l.ref-l.shref;else if(l.got)t+=l.ref;t+=((S.months[m]||{}).incomes||[]).filter(i=>i.ref).reduce((s,i)=>s+num(i.amount),0);return Math.round(t*100)/100}
+function refAvail(m){if(!S.refStart||m<S.refStart)return null;let t=0;for(const c of cardsAll())for(const l of lines(c.id,m))if(!l.p.refAll)t+=l.ref-l.shref;else if(l.got)t+=l.ref-l.shref;t+=((S.months[m]||{}).incomes||[]).filter(i=>i.ref).reduce((s,i)=>s+num(i.amount),0);return Math.round(t*100)/100}
 /* devoluciones de otras personas del mes: lo que ya te devolvieron y lo que todavía está pendiente */
-function perRefs(m){let ok=0,pe=0;for(const c of cardsAll())for(const l of lines(c.id,m))if(l.per){if(l.got)ok+=l.ref;else pe+=l.ref}return{ok:Math.round(ok*100)/100,pe:Math.round(pe*100)/100}}
+function perRefs(m){let ok=0,pe=0;for(const c of cardsAll())for(const l of lines(c.id,m))if(l.per){const v=l.ref-l.shref;if(l.got)ok+=v;else pe+=v}return{ok:Math.round(ok*100)/100,pe:Math.round(pe*100)/100}}
 function monthTotals(m){const M=S.months[m]||lastMonth(m);const tc=tcTotal(cardsAll().map(c=>cardTot(c,m)),{usd:rate(m)});const tx=(M.taxes||[]).reduce((s,t)=>s+num(t.amount),0);const sal=num(M.salary),inc=incOf(m),sv=savingOf(m),owe=shOweMonth(m);return{sal,inc,tc:tc+owe,tx,sv,owe,rest:sal+inc-sv-tc-tx-owe}}
 /* monto de un gasto en el mes m: p.cuota desde el primer mes; p.amts={mes:monto} guarda los cambios hechos desde un mes en adelante (los meses anteriores no cambian) */
 function cuAt(p,m){let v=p.cuota,b='';if(p.amts)for(const k in p.amts)if(k<=m&&k>b){b=k;v=p.amts[k]}return v}
@@ -614,13 +614,14 @@ function lines(card,m){
     if(p.hist&&S.histEnd&&m<=S.histEnd){if(!(m in p.hist))return null;n=p.hist[m];cu=p.hc?.[m]??cuAt(p,m)}
     else if(p.rec){if(n<1||(p.until&&m>p.until))return null}else if(n<1||n>p.cuotas)return null;
     const u=p.cur==='USD',rt=u?rate(m):1,hasR=p.refunds&&(m in p.refunds),shOn=!!p.shared&&(!p.shared.from||m>=p.shared.from)&&(!p.shared.to||m<=p.shared.to),
-      both=shOn&&hasR&&!p.refAll&&m>=RSH_FROM,sh=shOn&&(!hasR||both);
-    /* compartido + reintegro (desde RSH_FROM): el otro paga su parte de la compra menos su parte del reintegro (shared.rs; por defecto la misma proporción, 0 = el reintegro es todo mío) */
+      both=shOn&&hasR&&m>=RSH_FROM,sh=shOn&&(!hasR||both);
+    /* compartido + reintegro (desde RSH_FROM): el otro paga su parte de la compra menos su parte del reintegro (shared.rs; por defecto la misma proporción, 0 = el reintegro es todo mío).
+       si lo devuelve otra persona (refAll), esa devolución es toda mía: el otro paga su parte completa y las dos cosas descuentan del neto */
     let uref,ushref;
-    if(both){const R=num(p.refunds[m]),rs=p.shared.rs??p.shared.s;ushref=Math.round((cu*p.shared.s-R*rs)*100)/100;uref=Math.round((ushref+R)*100)/100}
+    if(both){const R=num(p.refunds[m]),rs=p.refAll?0:p.shared.rs??p.shared.s;ushref=Math.round((cu*p.shared.s-R*rs)*100)/100;uref=Math.round((ushref+R)*100)/100}
     else{uref=sh?Math.round(cu*p.shared.s*100)/100:p.refAll?(hasR?p.refunds[m]:cu):hasR?p.refunds[m]:0;ushref=sh?uref:0}
     /* devolución de otra persona: siempre descuenta del gasto; p.refGot={mes:true} marca que ya la cobraste (solo informa y suma a Reintegros disponibles) */
-    const per=!sh&&!both&&!!p.refAll,got=per&&!!p.refGot?.[m];
+    const per=(!sh||both)&&!!p.refAll,got=per&&!!p.refGot?.[m];
     const val=cu*rt,ref=uref*rt,shref=ushref*rt;
     return{p,n,val,ref,shref,net:val-ref,u,uval:u?cu:0,uref:u?uref:0,ushref:u?ushref:0,sh,both,per,got};
   }).filter(Boolean).sort((a,b)=>(a.p.date||'').localeCompare(b.p.date||'')||a.p.desc.localeCompare(b.p.desc));
@@ -753,7 +754,7 @@ function vMes(){
       rows+=`<div class="row${l.p.pago?' pago':''}" role="button" tabindex="0" data-act="edit" data-id="${l.p.id}">
         <div style="min-width:0"><div class="r-desc">${esc(l.p.desc)}</div><div class="r-sub">${l.p.pago?'<span class="pgtag">💳 Pago</span>':''}${dOf(l.p,m)?(dOf(l.p,m).slice(0,4)===m.slice(0,4)?dmy(dOf(l.p,m)).slice(0,5):dmy(dOf(l.p,m)))+(l.p.pago?'':' · '):''}${l.p.pago?'':esc(l.p.cat)}${l.u?' · dólares':''}</div>${l.p.note?`<div class="r-note"><span>💬 ${esc(l.p.note)}</span><button class="nx" data-act="delnote" data-id="${l.p.id}" aria-label="Borrar comentario">×</button></div>`:''}</div>
         <span class="r-cu">${l.p.rec?'↻':l.p.cuotas>1?l.n+'/'+l.p.cuotas:''}</span>
-        <div class="r-amt">${l.u?fmtU(l.uval):fmt(l.val)}${l.per&&!l.got&&(l.ref||l.uref)?`<small><button class="pendb" data-act="refok" data-id="${l.p.id}" title="Marcar como cobrada">⏳ sin cobrar</button></small>`:''}${l.ref||l.uref?`<small>${l.both?`⇄ le toca a ${esc(l.p.shared.w||'la otra persona')} ${l.u?fmtU(l.ushref):fmt(l.shref)}</small><small>↩ reint. ${l.u?fmtU(-(l.uref-l.ushref)):fmt(-(l.ref-l.shref))}`:`${l.sh?`⇄ le toca a ${esc(l.p.shared.w||'la otra persona')} `:l.per?(l.got?'🤝 cobrado ':'🤝 devolución '):'↩ reint. '}${l.sh?(l.u?fmtU(l.uref):fmt(l.ref)):l.u?fmtU(-l.uref):fmt(-l.ref)}`}</small><small class="r-net">neto ${l.u?fmtU(l.uval-l.uref):fmt(l.net)}</small>`:''}</div>
+        <div class="r-amt">${l.u?fmtU(l.uval):fmt(l.val)}${l.per&&!l.got&&(l.ref||l.uref)?`<small><button class="pendb" data-act="refok" data-id="${l.p.id}" title="Marcar como cobrada">⏳ sin cobrar</button></small>`:''}${l.ref||l.uref?`<small>${l.both?`⇄ le toca a ${esc(l.p.shared.w||'la otra persona')} ${l.u?fmtU(l.ushref):fmt(l.shref)}</small><small>${l.per?(l.got?'🤝 cobrado':'🤝 devolución'):'↩ reint.'} ${l.u?fmtU(-(l.uref-l.ushref)):fmt(-(l.ref-l.shref))}`:`${l.sh?`⇄ le toca a ${esc(l.p.shared.w||'la otra persona')} `:l.per?(l.got?'🤝 cobrado ':'🤝 devolución '):'↩ reint. '}${l.sh?(l.u?fmtU(l.uref):fmt(l.ref)):l.u?fmtU(-l.uref):fmt(-l.ref)}`}</small><small class="r-net">neto ${l.u?fmtU(l.uval-l.uref):fmt(l.net)}</small>`:''}</div>
         <button class="dots ${l.p.note?'has':''}" data-act="note" data-id="${l.p.id}" aria-label="Comentario">⋯</button></div>`;
     }
     h+=`<section class="card cc ${opened.has(x.c.id)?'':'closed'}" style="--cc:${x.c.color}">
