@@ -628,7 +628,7 @@ function lines(card,m){
 }
 function monday(iso){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
 const dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
-function closeISO(c,m){c=c||{};const[y,mo]=m.split('-').map(Number),last=new Date(y,mo,0).getDate();let d;
+function closeISO(c,m){c=c||{};if(c.closeOv&&c.closeOv[m])return c.closeOv[m];/* cierre real de un mes puntual, p.ej. {"2026-12":"2026-12-30"} */const[y,mo]=m.split('-').map(Number),last=new Date(y,mo,0).getDate();let d;
   if(c.closeRule==='jue30'){const w=c.closeDow??4;d=new Date(y,mo-1,Math.min(30,last));let k=(w-d.getDay()+7)%7;if(k>2)k-=7;d.setDate(d.getDate()+k-7*(c.closeWk||0))}else d=new Date(y,mo-1,Math.min(c.close||26,last));
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 /* ---------- avisos de cierre: lunes de esa semana, 2 días antes, el día y el día después ---------- */
