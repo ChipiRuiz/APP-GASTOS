@@ -608,11 +608,15 @@ function monthTotals(m){const M=S.months[m]||lastMonth(m);const tc=tcTotal(cards
 /* monto de un gasto en el mes m: p.cuota desde el primer mes; p.amts={mes:monto} guarda los cambios hechos desde un mes en adelante (los meses anteriores no cambian) */
 function cuAt(p,m){let v=p.cuota,b='';if(p.amts)for(const k in p.amts)if(k<=m&&k>b){b=k;v=p.amts[k]}return v}
 const RSH_FROM='2026-12';
+/* p.skip=[meses]: resúmenes en los que el banco no cobró cuota (Mercado Pago a veces saltea uno); las cuotas que faltan se corren un mes */
+function skipN(p,m){return p.skip?p.skip.filter(k=>k>=p.first&&k<=m).length:0}
+function cuotaN(p,m){return diffM(m,p.first)+1-skipN(p,m)}
+function lastCuota(p){let m=addM(p.first,p.cuotas-1);while(cuotaN(p,m)<p.cuotas)m=addM(m,1);return m}
 function lines(card,m){
   return S.purchases.filter(p=>p.card===card).map(p=>{
-    let n=diffM(m,p.first)+1,cu=cuAt(p,m);
+    let n=p.rec?diffM(m,p.first)+1:cuotaN(p,m),cu=cuAt(p,m);
     if(p.hist&&S.histEnd&&m<=S.histEnd){if(!(m in p.hist))return null;n=p.hist[m];cu=p.hc?.[m]??cuAt(p,m)}
-    else if(p.rec){if(n<1||(p.until&&m>p.until))return null}else if(n<1||n>p.cuotas)return null;
+    else if(p.rec){if(n<1||(p.until&&m>p.until))return null}else if(n<1||n>p.cuotas||p.skip?.includes(m))return null;
     const u=p.cur==='USD',rt=u?rate(m):1,hasR=p.refunds&&(m in p.refunds),shOn=!!p.shared&&(!p.shared.from||m>=p.shared.from)&&(!p.shared.to||m<=p.shared.to),
       both=shOn&&hasR&&m>=RSH_FROM,sh=shOn&&(!hasR||both);
     /* compartido + reintegro (desde RSH_FROM): el otro paga su parte de la compra menos su parte del reintegro (shared.rs; por defecto la misma proporción, 0 = el reintegro es todo mío).
@@ -1326,7 +1330,7 @@ function sheet(html,onSave,onDel){
 const close=()=>{$('#ov').innerHTML=''};
 /* ---------- buscador ---------- */
 let SQ={q:'',c:''};
-function srchMonth(p){if(lines(p.card,curYM).some(l=>l.p===p))return curYM;let m=p.first;if(!p.rec&&p.cuotas>1&&p.first<curYM){const end=addM(p.first,p.cuotas-1);m=end<curYM?end:curYM}return m}
+function srchMonth(p){if(lines(p.card,curYM).some(l=>l.p===p))return curYM;let m=p.first;if(!p.rec&&p.cuotas>1&&p.first<curYM){const end=lastCuota(p);m=end<curYM?end:curYM;if(p.skip?.includes(m))m=addM(m,-1)}return m}
 function srchRun(){
   const t=SQ.q.trim().toLowerCase(),dg=t.replace(/[^\d]/g,''),box=$('#sres');if(!box)return;
   const r=t?S.purchases.filter(p=>(!SQ.c||p.card===SQ.c)&&((p.desc||'').toLowerCase().includes(t)||(p.note||'').toLowerCase().includes(t)||(dg.length>=3&&(String(Math.round(cuAt(p,curYM))).includes(dg)||String(Math.round(cuAt(p,curYM)*(p.rec?1:p.cuotas||1))).includes(dg))))).sort((a,b)=>(b.date||b.first+'-00').localeCompare(a.date||a.first+'-00')).slice(0,200):[];
@@ -1401,7 +1405,7 @@ function splitWire(f,prefix,getCuota){
 function splitValue(f,prefix,cu){const m=f[prefix+'mode']?.value,v=num(f[prefix+'val']?.value);
   if(m==='50')return .5;if(m==='100')return 1;if(m==='0')return 0;if(m==='pct')return Math.min(1,Math.max(0,v/100));if(m==='monto')return cu?Math.min(1,Math.max(0,v/cu)):0;return .5}
 function syncShared(o,want,lid,share,isNew,linkId){
-  const from=o.shared?.from||(!isNew&&!o.rec&&o.first<view&&diffM(view,o.first)<o.cuotas?view:o.first),done=Math.max(0,diffM(from,o.first)),left=Math.max(1,o.cuotas-done);
+  const from=o.shared?.from||(!isNew&&!o.rec&&o.first<view&&view<=lastCuota(o)?view:o.first),done=Math.max(0,o.rec?diffM(from,o.first):cuotaN(o,from)-1),left=Math.max(1,o.cuotas-done);
   share=share==null?(o.shared?.s??.5):share;
   if(!sb||!user)return;
   const row={cur:o.cur==='USD'?'USD':'ARS',descr:o.desc,date:o.date||null,cuota:cuAt(o,from),cuotas:o.shared?.to?Math.max(1,diffM(o.shared.to,from)+1):o.rec?1:left,first_month:from,updated_at:new Date().toISOString()};
@@ -1436,7 +1440,7 @@ function purchaseForm(p,link){
   if(link){const e=link.e;Object.assign(p,{card:(cardsAll().find(c=>isCredit(c)&&!c.hidden)||{}).id||p.card,date:e.date||p.date,desc:e.descr||'',cuotas:e.cuotas,cuota:+e.cuota,cur:e.cur==='USD'?'USD':'ARS',shared:{l:link.L.ledger.id,s:+e.share,w:shOtherOf(link.L)||''}})}
   const amt0=(isNew?p.cuota:cuAt(p,view))||'';
   const dest=cardsAll().filter(c=>!c.hidden||c.id===p.card).map(c=>`<option value="${c.id}" ${p.card===c.id?'selected':''}>${esc(c.name)}${isCredit(c)?'':' · '+ATYPES[c.type]}</option>`).join('')+(isNew?`<option value="AHORRO" ${p.card==='AHORRO'?'selected':''}>Desde ahorros</option>`:'');
-  const inMonth=!isNew&&diffM(view,p.first)>=0&&(p.rec?(!p.until||view<=p.until):diffM(view,p.first)<p.cuotas);
+  const inMonth=!isNew&&diffM(view,p.first)>=0&&(p.rec?(!p.until||view<=p.until):view<=lastCuota(p));
   const showDate=!isNew||p.date!==todayISO();
   const openMore=!!link||!isNew&&!!(p.shared||p.rec||p.until||p.note||p.cur==='USD'||p.refunds?.[view]||p.refAll||(p.date&&p.card!=='AHORRO'&&p.first!==firstFor(p.card,p.date)));
   const rsWho=p.shared?.w||(()=>{const Ls=SH.all.filter(L=>shOtherOf(L));const L=Ls.find(L=>L.ledger.id===SH.ledger?.id)||Ls[0];return L&&Ls.length===1?shOtherOf(L):''})();
